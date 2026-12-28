@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f5f7">
+<title>模糊消除器｜量化思维实验室</title>
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--ink:#20242b;--muted:#69717d;--line:#e4e7eb;--accent:#425fc7;--soft:#eef1ff;--good:#18794e;--warn:#986500;--radius:16px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,textarea,select{font:inherit}button{cursor:pointer}.app{max-width:1180px;margin:auto;padding:22px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.brand{display:flex;gap:12px;align-items:center}.logo{width:42px;height:42px;border-radius:13px;background:var(--accent);color:white;display:grid;place-items:center;font-weight:800;font-size:19px}.brand h1{font-size:19px;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:white;color:var(--ink);padding:9px 13px;border-radius:10px}.btn.primary{background:var(--accent);border-color:var(--accent);color:white}.btn.danger{color:#a33;border-color:#eccaca}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px}.sidebar,.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.sidebar{padding:12px;height:max-content;position:sticky;top:16px}.nav{width:100%;text-align:left;border:0;background:transparent;padding:11px 12px;border-radius:10px;color:#515966;margin:2px 0}.nav.active{background:var(--soft);color:var(--accent);font-weight:650}.nav span{display:inline-block;width:25px}
+main{min-width:0}.view{display:none}.view.active{display:block}.page-head{margin:3px 0 17px}.page-head h2{margin:0;font-size:23px}.page-head p{color:var(--muted);margin:5px 0 0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.stat{padding:14px 16px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:25px;margin-top:3px}
+.panel{padding:18px;margin-bottom:14px}.panel h3{font-size:16px;margin:0 0 13px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{margin-bottom:13px}.field label{display:block;font-weight:620;font-size:13px;margin-bottom:6px}.field small,.hint{color:var(--muted);font-size:12px}.field input,.field textarea,.field select{width:100%;border:1px solid #d9dde3;border-radius:10px;padding:10px 11px;background:white;color:var(--ink);outline:none}.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #425fc71a}.field textarea{min-height:90px;resize:vertical}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.row .btn{flex:0 0 auto}.notice{padding:11px 13px;border-radius:10px;background:#f7f8fa;color:#515966;font-size:13px;margin:10px 0}.notice.good{background:#edf8f1;color:var(--good)}.notice.warn{background:#fff7e6;color:var(--warn)}
+.item{border:1px solid var(--line);border-radius:12px;padding:13px;margin:9px 0}.item-top{display:flex;justify-content:space-between;gap:12px}.item h4{margin:0 0 5px;font-size:14px}.item p{margin:4px 0;color:var(--muted);font-size:13px}.tag{font-size:11px;padding:3px 8px;border-radius:30px;background:#f0f2f5;color:#59616d;white-space:nowrap}.empty{color:var(--muted);text-align:center;padding:24px 10px}
+.progress{height:8px;background:#eceef2;border-radius:20px;overflow:hidden}.progress i{display:block;height:100%;background:var(--accent);width:0}
+.two-col{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}.rule{border-left:3px solid var(--accent);padding:8px 12px;background:#f8f9ff;border-radius:0 9px 9px 0;margin:9px 0}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
+@media(max-width:760px){.app{padding:14px}.layout{grid-template-columns:1fr}.sidebar{position:static;display:flex;overflow:auto;gap:4px;padding:7px}.nav{white-space:nowrap;width:auto;margin:0;padding:9px}.nav span{width:auto;margin-right:5px}.stats{grid-template-columns:repeat(2,1fr)}.grid2,.two-col{grid-template-columns:1fr}header{align-items:flex-start}.brand p{max-width:190px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div class="brand"><div class="logo">量</div><div><h1>模糊消除器</h1><p>量化思维实验室 · 把模糊想法变成可验证行动</p></div></div>
+ <div class="top-actions"><button class="btn" id="exportBtn">导出数据</button><button class="btn" id="importBtn">导入数据</button><input id="importFile" type="file" accept="application/json" hidden></div>
+</header>
+<div class="layout">
+<aside class="sidebar" aria-label="主导航">
+ <button class="nav active" data-view="home"><span>⌂</span>今日概览</button>
+ <button class="nav" data-view="translate"><span>↗</span>模糊句翻译</button>
+ <button class="nav" data-view="experiment"><span>⚗</span>小实验</button>
+ <button class="nav" data-view="daily"><span>▤</span>每日记录</button>
+ <button class="nav" data-view="review"><span>◷</span>周复盘</button>
+ <button class="nav" data-view="rules"><span>◇</span>决策规则</button>
+ <button class="nav" data-view="calibration"><span>％</span>概率校准</button>
+</aside>
+<main>
+<section class="view active" id="home">
+ <div class="page-head"><h2>今日概览</h2><p id="todayLabel"></p></div>
+ <div class="stats">
+  <div class="stat"><small>进行中的实验</small><strong id="statExperiments">0</strong></div>
+  <div class="stat"><small>累计记录</small><strong id="statLogs">0</strong></div>
+  <div class="stat"><small>已建立规则</small><strong id="statRules">0</strong></div>
+  <div class="stat"><small>待复盘事项</small><strong id="statReviews">0</strong></div>
+ </div>
+ <div class="two-col">
+  <div class="panel"><h3>今天先做一件事</h3><div id="todayPrompt" class="notice">把一句模糊判断写下来，再把它变成可以检查的命题。</div><button class="btn primary" data-go="translate">开始翻译模糊句</button></div>
+  <div class="panel"><h3>行动闭环</h3><div id="loopStatus"></div></div>
+ </div>
+ <div class="panel"><h3>最近活动</h3><div id="recentActivity"></div></div>
+</section>
+
+<section class="view" id="translate">
+ <div class="page-head"><h2>模糊句翻译</h2><p>将“经常、很多、尽快、效果不错”等表达拆成可观察的定义。</p></div>
+ <div class="panel">
+  <div class="field"><label>原始模糊句</label><textarea id="vague" placeholder="例如：我最近学习效率很低。"></textarea></div>
+  <div class="grid2">
+   <div class="field"><label>明确对象 / 范围</label><input id="scope" placeholder="例如：工作日的数学练习"></div>
+   <div class="field"><label>可观察指标</label><input id="metric" placeholder="例如：完成题数、专注时段数"></div>
+   <div class="field"><label>指标单位</label><input id="unit" placeholder="例如：题 / 分钟 / 次"></div>
+   <div class="field"><label>时间范围</label><input id="timeframe" placeholder="例如：未来 7 天"></div>
+  </div>
+  <div class="field"><label>判断阈值 / 成功标准</label><input id="threshold" placeholder="例如：每个工作日完成 2 个 25 分钟专注时段"></div>
+  <div class="field"><label>证据来源（至少写明如何核验）</label><input id="evidence" placeholder="例如：每日完成记录表"></div>
+  <div class="field"><label>可证伪条件</label><input id="falsify" placeholder="例如：若 5 天中有 3 天未达到标准，则该判断不成立"></div>
+  <div class="notice" id="translationCheck">填写至少三项关键信息；指标和单位需要配对，目标需要时间范围。</div>
+  <div class="row"><button class="btn primary" id="saveStatement">保存为可验证命题</button><button class="btn" id="clearStatement">清空</button></div>
+ </div>
+ <div class="panel"><h3>已保存的命题</h3><div id="statementsList"></div></div>
+</section>
+
+<section class="view" id="experiment">
+ <div class="page-head"><h2>小实验</h2><p>用低成本、短周期的行动收集证据，不急着把猜测当成结论。</p></div>
+ <div class="panel">
+  <div class="field"><label>实验名称</label><input id="expName" placeholder="例如：调整复习时段"></div>
+  <div class="field"><label>关联命题</label><select id="expStatement"><option value="">不关联已有命题</option></select></div>
+  <div class="grid2">
+   <div class="field"><label>实验开始日期</label><input type="date" id="expStart"></div>
+   <div class="field"><label>结束日期</label><input type="date" id="expEnd"></div>
+  </div>
+  <div class="field"><label>具体做法</label><textarea id="expMethod" placeholder="写清楚要做什么、频率和每次持续多久。"></textarea></div>
+  <div class="field"><label>观察指标与记录方式</label><input id="expMeasure" placeholder="例如：每天记录完成时段数和主观专注感"></div>
+  <button class="btn primary" id="addExperiment">创建实验</button>
+ </div>
+ <div class="panel"><h3>实验列表</h3><div id="experimentsList"></div></div>
+</section>
+
+<section class="view" id="daily">
+ <div class="page-head"><h2>每日记录</h2><p>记录事实，不追求完美；没记录的项目会明确标记为“缺失”。</p></div>
+ <div class="panel">
+  <div class="grid2">
+   <div class="field"><label>日期</label><input type="date" id="logDate"></div>
+   <div class="field"><label>关联实验</label><select id="logExperiment"><option value="">无</option></select></div>
+  </div>
+  <div class="grid2">
+   <div class="field"><label>今天实际做了什么</label><textarea id="logAction" placeholder="描述可观察到的行为。"></textarea></div>
+   <div class="field"><label>指标结果（含单位）</label><input id="logMetric" placeholder="例如：2 次 / 50 分钟"></div>
+   <div class="field"><label>遇到的阻碍</label><textarea id="logObstacle" placeholder="没有就写“无”。"></textarea></div>
+   <div class="field"><label>证据 / 备注</label><textarea id="logEvidence" placeholder="记录来源、链接名称或可核验信息。"></textarea></div>
+  </div>
+  <button class="btn primary" id="addLog">保存今日记录</button>
+ </div>
+ <div class="panel"><h3>记录历史</h3><div id="logsList"></div></div>
+</section>
+
+<section class="view" id="review">
+ <div class="page-head"><h2>周复盘</h2><p>回看一周的证据，决定继续、调整还是停止实验。</p></div>
+ <div class="panel">
+  <div class="field"><label>复盘周期</label><input type="week" id="reviewWeek"></div>
+  <div class="field"><label>本周观察到的事实</label><textarea id="reviewFacts" placeholder="只写有记录或证据支持的内容。"></textarea></div>
+  <div class="field"><label>与原先预期的差异</label><textarea id="reviewGap" placeholder="哪些符合预期，哪些不符合？"></textarea></div>
+  <div class="field"><label>当前判断（可暂不确定）</label><select id="reviewDecision"><option value="证据不足，继续观察">证据不足，继续观察</option><option value="暂时支持原判断">暂时支持原判断</option><option value="原判断需要修正">原判断需要修正</option><option value="停止该实验">停止该实验</option></select></div>
+  <div class="field"><label>下一步调整（必填）</label><textarea id="reviewNext" placeholder="明确下一周要改变什么、观察什么。"></textarea></div>
+  <button class="btn primary" id="addReview">保存周复盘</button>
+ </div>
+ <div class="panel"><h3>过往复盘</h3><div id="reviewsList"></div></div>
+</section>
+
+<section class="view" id="rules">
+ <div class="page-head"><h2>决策规则</h2><p>把复盘得到的经验写成 if-then 规则，方便下一次执行。</p></div>
+ <div class="panel">
+  <div class="field"><label>IF：触发条件</label><textarea id="ruleIf" placeholder="例如：如果连续两天没有完成计划……"></textarea></div>
+  <div class="field"><label>THEN：具体行动</label><textarea id="ruleThen" placeholder="那么把任务缩小到 10 分钟，并安排一个明确开始时间。"></textarea></div>
+  <div class="field"><label>适用范围 / 例外</label><input id="ruleScope" placeholder="例如：仅适用于个人复习计划；生病或临时事务除外"></div>
+  <div class="field"><label>依据（复盘或实验）</label><input id="ruleBasis" placeholder="例如：第 2 周复盘"></div>
+  <button class="btn primary" id="addRule">保存决策规则</button>
+ </div>
+ <div class="panel"><h3>我的规则库</h3><div id="rulesList"></div></div>
+</section>
+
+<section class="view" id="calibration">
+ <div class="page-head"><h2>概率校准</h2><p>把预测写下来，之后对照结果，观察自己在哪些判断上容易过度自信或过度谨慎。</p></div>
+ <div class="panel">
+  <div class="field"><label>预测事项</label><textarea id="predText" placeholder="例如：本周能完成计划中的 4 次练习。"></textarea></div>
+  <div class="grid2">
+   <div class="field"><label>主观概率（0–100%）</label><input type="number" min="0" max="100" id="predProb" placeholder="例如：70"></div>
+   <div class="field"><label>预计验证日期</label><input type="date" id="predDate"></div>
+  </div>
+  <button class="btn primary" id="addPrediction">保存预测</button>
+ </div>
+ <div class="panel"><h3>待验证 / 已验证预测</h3><div id="predictionsList"></div></div>
+</section>
+</main>
+</div>
+<footer>数据只保存在当前浏览器的本地存储中。清除浏览器站点数据可能导致记录丢失，请定期导出备份。</footer>
+</div>
+<script>
+const KEY='fuzzy-thinking-lab-v1';
+const blank={statements:[],experiments:[],logs:[],reviews:[],rules:[],predictions:[]};
+let db=load();
+function load(){try{return {...blank,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){return structuredClone(blank)}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function id(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function val(x){return document.getElementById(x).value.trim()}
+function set(x,v){document.getElementById(x).value=v||''}
+function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function dateNow(){return new Date().toISOString().slice(0,10)}
+function empty(msg='还没有内容。'){return `<div class="empty">${msg}</div>`}
+function remove(type,key){if(confirm('确定删除这条内容吗？')){db[type]=db[type].filter(x=>x.id!==key);save()}}
+function nav(view){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===view));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.view===view));}
+document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>nav(b.dataset.view));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>nav(b.dataset.go));
+document.getElementById('todayLabel').textContent=new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+set('logDate',dateNow());set('expStart',dateNow());set('reviewWeek',new Date().getFullYear()+'-W'+String(Math.ceil((((new Date()-new Date(new Date().getFullYear(),0,1))/86400000)+new Date(new Date().getFullYear(),0,1).getDay()+1)/7)).padStart(2,'0'));
+function card(title,body,tag='',del=''){return `<div class="item"><div class="item-top"><div><h4>${esc(title)}</h4>${body}</div>${tag?`<span class="tag">${esc(tag)}</span>`:''}</div>${del}</div>`}
+function delBtn(type,key){return `<button class="btn danger" style="margin-top:8px;padding:5px 9px;font-size:12px" onclick="remove('${type}','${key}')">删除</button>`}
+function render(){
+ document.getElementById('statExperiments').textContent=db.experiments.filter(x=>x.status!=='已结束').length;
+ document.getElementById('statLogs').textContent=db.logs.length;document.getElementById('statRules').textContent=db.rules.length;
+ document.getElementById('statReviews').textContent=db.experiments.filter(x=>x.status!=='已结束').length;
+ const done=[db.statements.length,db.experiments.length,db.logs.length,db.reviews.length,db.rules.length],labels=['命题','实验','记录','复盘','规则'];
+ document.getElementById('loopStatus').innerHTML=labels.map((l,i)=>`<div style="margin:10px 0"><div class="row" style="font-size:13px"><span>${l}</span><b style="text-align:right">${done[i]} 项</b></div><div class="progress"><i style="width:${done[i]?Math.min(100,done[i]*18):0}%"></i></div></div>`).join('');
+ const activity=[...db.logs.map(x=>({d:x.date,t:'每日记录',s:x.action})),...db.reviews.map(x=>({d:x.created,t:'周复盘',s:x.decision})),...db.experiments.map(x=>({d:x.start,t:'实验',s:x.name}))].sort((a,b)=>(b.d||'').localeCompare(a.d||'')).slice(0,5);
+ document.getElementById('recentActivity').innerHTML=activity.length?activity.map(x=>card(x.t,`<p>${esc(x.d)} · ${esc(x.s||'')}</p>`)).join(''):empty('还没有活动。先创建一个可验证命题。');
+ document.getElementById('statementsList').innerHTML=db.statements.length?db.statements.slice().reverse().map(x=>card(x.vague,`<p><b>指标：</b>${esc(x.metric)}（${esc(x.unit)}） · <b>时间：</b>${esc(x.timeframe)}</p><p><b>标准：</b>${esc(x.threshold)}</p><p><b>证据：</b>${esc(x.evidence)}</p>`, '可验证命题',delBtn('statements',x.id))).join(''):empty();
+ const opts='<option value="">不关联已有命题</option>'+db.statements.map(x=>`<option value="${x.id}">${esc(x.vague.slice(0,70))}</option>`).join('');
+ document.getElementById('expStatement').innerHTML=opts;
+ document.getElementById('experimentsList').innerHTML=db.experiments.length?db.experiments.slice().reverse().map(x=>card(x.name,`<p>${esc(x.start)} 至 ${esc(x.end||'未设结束日期')}</p><p>${esc(x.method)}</p><p><b>观察：</b>${esc(x.measure)}</p><p><b>状态：</b>${esc(x.status||'进行中')}</p><button class="btn" onclick="finishExp('${x.id}')">标记已结束</button> ${delBtn('experiments',x.id)}`,'实验')).join(''):empty();
+ document.getElementById('logExperiment').innerHTML='<option value="">无</option>'+db.experiments.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+ document.getElementById('logsList').innerHTML=db.logs.length?db.logs.slice().reverse().map(x=>card(x.date,`<p><b>行动：</b>${esc(x.action||'缺失')}</p><p><b>指标：</b>${esc(x.metric||'缺失')}</p><p><b>阻碍：</b>${esc(x.obstacle||'缺失')}</p><p><b>证据：</b>${esc(x.evidence||'缺失')}</p>`, '每日记录',delBtn('logs',x.id))).join(''):empty();
+ document.getElementById('reviewsList').innerHTML=db.reviews.length?db.reviews.slice().reverse().map(x=>card(x.week,`<p><b>事实：</b>${esc(x.facts)}</p><p><b>差异：</b>${esc(x.gap||'缺失')}</p><p><b>判断：</b>${esc(x.decision)}</p><p><b>下一步：</b>${esc(x.next)}</p>`, '周复盘',delBtn('reviews',x.id))).join(''):empty();
+ document.getElementById('rulesList').innerHTML=db.rules.length?db.rules.slice().reverse().map(x=>card('IF：'+x.if,`<p><b>THEN：</b>${esc(x.then)}</p><p><b>范围：</b>${esc(x.scope||'未注明')} · <b>依据：</b>${esc(x.basis||'未注明')}</p>`,'决策规则',delBtn('rules',x.id))).join(''):empty();
+ document.getElementById('predictionsList').innerHTML=db.predictions.length?db.predictions.slice().reverse().map(x=>card(x.text,`<p>预测概率：${x.prob}% · 验证日期：${esc(x.date)}</p>${x.result===undefined?`<button class="btn" onclick="resolvePrediction('${x.id}',true)">结果发生</button> <button class="btn" onclick="resolvePrediction('${x.id}',false)">结果未发生</button>`:`<p><b>实际结果：</b>${x.result?'发生':'未发生'} · ${x.prob===100||x.prob===0?'极端概率预测，请特别复核。':'已记录'}</p>`} ${delBtn('predictions',x.id)}`,'概率校准')).join(''):empty();
+}
+window.finishExp=(key)=>{let x=db.experiments.find(a=>a.id===key);if(x){x.status='已结束';save()}};
+window.resolvePrediction=(key,result)=>{let x=db.predictions.find(a=>a.id===key);if(x){x.result=result;save()}};
+document.getElementById('saveStatement').onclick=()=>{
+ const x={id:id(),vague:val('vague'),scope:val('scope'),metric:val('metric'),unit:val('unit'),timeframe:val('timeframe'),threshold:val('threshold'),evidence:val('evidence'),falsify:val('falsify')};
+ const filled=[x.scope,x.metric,x.timeframe,x.evidence,x.threshold,x.falsify].filter(Boolean).length;
+ if(!x.vague||filled<3){alert('请填写原始模糊句，并至少补全定义、指标、时间、证据、阈值或可证伪条件中的三项。');return}
+ if(x.metric&&!x.unit){alert('填写了指标，请同时填写指标单位。');return}
+ if(x.threshold&&!x.timeframe){alert('目标标准需要对应的时间范围。');return}
+ db.statements.push(x);save();['vague','scope','metric','unit','timeframe','threshold','evidence','falsify'].forEach(k=>set(k,''));nav('translate');
+};
+document.getElementById('clearStatement').onclick=()=>['vague','scope','metric','unit','timeframe','threshold','evidence','falsify'].forEach(k=>set(k,''));
+document.getElementById('addExperiment').onclick=()=>{let x={id:id(),name:val('expName'),statement:val('expStatement'),start:val('expStart'),end:val('expEnd'),method:val('expMethod'),measure:val('expMeasure'),status:'进行中'};if(!x.name||!x.start||!x.method||!x.measure){alert('请填写实验名称、开始日期、具体做法和观察指标。');return}if(x.end&&x.end<x.start){alert('结束日期不能早于开始日期。');return}db.experiments.push(x);save();['expName','expMethod','expMeasure'].forEach(k=>set(k,''))};
+document.getElementById('addLog').onclick=()=>{let x={id:id(),date:val('logDate'),experiment:val('logExperiment'),action:val('logAction'),metric:val('logMetric'),obstacle:val('logObstacle'),evidence:val('logEvidence')};if(!x.date){alert('请填写日期。');return}if(db.logs.some(a=>a.date===x.date&&a.experiment===x.experiment)){if(!confirm('这个日期和实验已有记录，仍要新增吗？'))return}db.logs.push(x);save();['logAction','logMetric','logObstacle','logEvidence'].forEach(k=>set(k,''))};
+document.getElementById('addReview').onclick=()=>{let x={id:id(),week:val('reviewWeek'),facts:val('reviewFacts'),gap:val('reviewGap'),decision:val('reviewDecision'),next:val('reviewNext'),created:dateNow()};if(!x.week||!x.facts||!x.next){alert('请填写复盘周期、本周事实和下一步调整。');return}db.reviews.push(x);save();['reviewFacts','reviewGap','reviewNext'].forEach(k=>set(k,''))};
+document.getElementById('addRule').onclick=()=>{let x={id:id(),if:val('ruleIf'),then:val('ruleThen'),scope:val('ruleScope'),basis:val('ruleBasis')};if(!x.if||!x.then){alert('IF 触发条件和 THEN 行动都必须填写。');return}db.rules.push(x);save();['ruleIf','ruleThen','ruleScope','ruleBasis'].forEach(k=>set(k,''))};
+document.getElementById('addPrediction').onclick=()=>{let p=Number(val('predProb')),x={id:id(),text:val('predText'),prob:p,date:val('predDate')};if(!x.text||val('predProb')===''||p<0||p>100||!Number.isFinite(p)||!x.date){alert('请填写预测事项、0–100 的概率和验证日期。');return}db.predictions.push(x);save();set('predText','');set('predProb','');};
+document.getElementById('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='模糊消除器备份-'+dateNow()+'.json';a.click();URL.revokeObjectURL(a.href)};
+document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
+document.getElementById('importFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());for(let k of Object.keys(blank))if(!Array.isArray(x[k]))throw Error('格式不正确');if(!confirm('导入会覆盖当前浏览器中的数据，建议先导出备份。继续吗？'))return;db=x;save();alert('导入成功。')}catch(err){alert('导入失败：文件格式不正确。')}e.target.value=''};
+render();
+</script>
+</body>
+</html>
